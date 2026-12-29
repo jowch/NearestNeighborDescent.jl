@@ -9,6 +9,7 @@ include("knn_graph/KNNGraphs.jl")
 @reexport using .KNNGraphs
 
 include("utils.jl")
+include("fast_build.jl")
 include("descent.jl")
 include("search.jl")
 export nndescent, search, local_join!

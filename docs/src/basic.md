@@ -24,6 +24,10 @@ The behavior of NNDescent can be tuned with several keyword arguments.
   if the proportion of edges updated after an iteration is less than this value.
   Default `.001`.
 
+Construction uses all available threads, so a custom `metric` must be safe to call from
+several threads at once. For a given random seed, the result does not depend on the number
+of threads.
+
 The k-nearest neighbors can be accessed with
 ```julia
 knn_matrices(graph) -> indices, distances
