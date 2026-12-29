@@ -1,5 +1,23 @@
 # Release History
 
+## Unreleased
+
+### Performance
+
+- **Faster graph construction**: `nndescent` now builds `HeapKNNGraph` and
+  `LockHeapKNNGraph` in flat arrays, using all available threads for any metric. With
+  `Euclidean` and `SqEuclidean` on dense `Float32`/`Float64` data, it also starts from
+  random projection trees instead of random neighbors, and computes several distances at
+  a time. On 70,000 MNIST digits (`n_neighbors=15`) construction drops from about 19 s to
+  8 s on one thread and 3 s on four, at the same recall.
+
+### Behavior Changes
+
+- `nndescent` evaluates `metric` from several threads by default, so custom metrics must
+  be safe to call concurrently (as `search` already required).
+- After `Random.seed!`, `nndescent` returns the same graph for any number of threads. It
+  is not the graph that earlier versions returned for that seed.
+
 ## v0.4.1
 
 Bug-fix release addressing a `search` crash on realistic inputs and incorrect

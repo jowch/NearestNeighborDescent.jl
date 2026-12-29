@@ -4,6 +4,7 @@ using NearestNeighborDescent.KNNGraphs
 using Graphs
 using DataStructures
 using Distances
+using LinearAlgebra: normalize!
 using Test
 using Random
 using Statistics

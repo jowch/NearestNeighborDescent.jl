@@ -36,6 +36,47 @@ function nndescent(GraphT::Type{<:ApproximateKNNGraph},
     return graph
 end
 
+# The built-in graph types share the array-based construction in fast_build.jl; other
+# `ApproximateKNNGraph`s use the generic method above.
+function nndescent(GraphT::Type{<:Union{HeapKNNGraph, LockHeapKNNGraph}},
+                   data::AbstractVecOrMat,
+                   n_neighbors::Integer,
+                   metric::PreMetric;
+                   max_iters = 10,
+                   sample_rate = 1,
+                   precision = 1e-3,
+                  )
+
+    validate_args(data, n_neighbors, metric, max_iters, sample_rate, precision)
+    points = _points(data)
+    n_neighbors > 0 || error("`n_neighbors` must be positive")
+    length(points) > n_neighbors || error("the number of points must be greater than `n_neighbors`")
+
+    U = result_type(metric, first(points), first(points))
+    space = _space(data, points, metric, U)
+    table = _build_table(space, Int(n_neighbors); max_iters, sample_rate, precision)
+    return _to_graph(GraphT, table, points, n_neighbors, metric, U)
+end
+
+_points(data::AbstractVector) = data
+_points(data::AbstractMatrix) = collect(eachcol(data))
+
+"Convert the working graph to a graph type, with distances evaluated by `metric`."
+function _to_graph(GraphT, table::NeighborTable, points, n_neighbors::V, metric, ::Type{U}) where {V, U}
+    E = HeapKNNGraphEdge{V, U}
+    heaps = Vector{BinaryMaxHeap{E}}(undef, length(points))
+    Threads.@threads for v in eachindex(heaps)
+        x = points[v]
+        heaps[v] = BinaryMaxHeap{E}([E(v, table.ids[i, v], evaluate(metric, x, points[table.ids[i, v]]), table.isnew[i, v])
+                                     for i in axes(table.ids, 1)])
+    end
+    return _wrap_heaps(GraphT, heaps, points, n_neighbors, metric)
+end
+_wrap_heaps(::Type{<:HeapKNNGraph}, heaps, points, n_neighbors, metric) =
+    HeapKNNGraph(heaps, points, n_neighbors, metric)
+_wrap_heaps(::Type{<:LockHeapKNNGraph}, heaps, points, n_neighbors, metric) =
+    LockHeapKNNGraph(heaps, [ReentrantLock() for _ in heaps], points, n_neighbors, metric)
+
 """
     nndescent(data, n_neighbors, metric; kwargs...)
 
